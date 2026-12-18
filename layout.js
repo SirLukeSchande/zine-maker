@@ -387,6 +387,24 @@
     return true;
   }
 
+  /* Before page n drops to c pictures: take out up to k - c empty frames, last ones first, and close up the rest in order,
+     so photos are dropped only when there are more than c. A picture moves whole (photo, crop, frame). Returns true if anything moved. */
+  function packPics(proj, n, c) {
+    var pg = getPage(proj, n), k = pg.count, i, drop = k - c;
+    if (c >= k) return false;
+    var all = [pg].concat(pg.pics.slice(0, k - 1)), out = all.slice(), gone = [];
+    for (i = k - 1; i >= 0 && gone.length < drop; i--) if (!out[i].photo) gone.unshift(out.splice(i, 1)[0]);
+    out = out.concat(gone);
+    if (out.every(function (q, i) { return q === all[i]; })) return false;
+    var raw = proj.pages[n] = proj.pages[n] || {};
+    raw.pics = raw.pics || [];
+    out.map(function (q) { return { photo: q.photo, crop: q.crop, preset: q.preset, native: q.native }; }).forEach(function (q, i) {
+      var o = i ? (raw.pics[i - 1] = raw.pics[i - 1] || {}) : raw;
+      o.photo = q.photo; o.crop = q.crop; o.preset = q.preset; o.native = q.native;
+    });
+    return true;
+  }
+
   function photoPages(proj) { // reading-order list of slots that take a picture
     var N = proj.s.pages, list = [], n;
     for (n = 1; n <= N; n++) {
@@ -448,7 +466,7 @@
     clamp: clamp, round1: round1, defaultSettings: defaultSettings, normalizeSettings: normalizeSettings,
     defaultProject: defaultProject, newId: newId, pageDefaults: pageDefaults, getPage: getPage, spreadInfo: spreadInfo,
     wrapInfo: wrapInfo, wideAt: wideAt, pageRole: pageRole, layoutPage: layoutPage, layoutSpread: layoutSpread, imposition: imposition, sheetGeo: sheetGeo,
-    jigInfo: jigInfo, movablePages: movablePages, movePage: movePage, sheetLabel: sheetLabel, cropRegion: cropRegion, wrapText: wrapText, photoPages: photoPages,
+    jigInfo: jigInfo, movablePages: movablePages, movePage: movePage, packPics: packPics, sheetLabel: sheetLabel, cropRegion: cropRegion, wrapText: wrapText, photoPages: photoPages,
     photoRatio: photoRatio, frameRatio: frameRatio, photoRefs: photoRefs, unplacedPhotos: unplacedPhotos, withKeep: withKeep, stripKeep: stripKeep
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ZL = api;

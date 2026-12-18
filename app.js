@@ -647,8 +647,9 @@
     setCount(n, l[0]);
   }
 
-  /* Number of pictures on a page; pictures beyond the count go to the unplaced photos, their frames stay. */
+  /* Number of pictures on a page; photos that still don't fit go to the unplaced photos, their frames stay. */
   function setCount(n, c) {
+    Z.packPics(S.proj, n, c); // empty frames go first, so photos only leave when there are more than c
     var pg = Z.getPage(S.proj, n), pics = slotObj(n).pics || [], i;
     slotObj(n).count = c;
     for (i = c - 1; i < pics.length; i++) if (pics[i] && pics[i].photo) { pics[i].photo = null; pics[i].crop = { cx: 0.5, cy: 0.5, z: 1 }; }

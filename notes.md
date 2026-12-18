@@ -93,7 +93,12 @@ Export crashed for Archivo 400, IBM Plex Mono and Space Grotesk. fontkit's `TTFG
 - No new stored field, no data level change.
 - Checked in Node (spread and wrap pages stay, moving back restores the data) and in headless Chrome (menu, ◀, scroll, saved data).
 
+## Fewer pictures keeps the photos (bug fix)
+- Bug: going to a layout with fewer pictures dropped the last pictures even when an earlier frame was empty, so a photo went to the unplaced photos while an empty frame stayed.
+- Fix: `packPics` in `layout.js`, called by `setCount` before the count drops, takes out only as many empty frames as the new count needs (last ones first) and closes up the rest in order, so `_ _ c` to 2 gives `_ c`. A picture moves whole: photo, crop, frame and `native`. Photos only go to the unplaced photos when there are more of them than the new count.
+- Checked in Node: 4 to 3, 3 to 2 and 2 to 1 with gaps in every position, and nothing moves when there's no gap.
+
 ## How we work
 - Each feature: change `layout.js` first and check the numbers in Node, then the UI in `app.js`, then make sure both PDF modes still build in Node. Since 6f85a15 the UI is also checked in the browser pane.
-- Bump `sw.js` `VERSION` in every release commit (currently `zine-v13`).
+- Bump `sw.js` `VERSION` in every release commit (currently `zine-v14`).
 - The user reviews, then asks to commit and push to `master`.
