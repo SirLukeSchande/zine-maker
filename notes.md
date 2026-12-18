@@ -86,7 +86,14 @@ Export crashed for Archivo 400, IBM Plex Mono and Space Grotesk. fontkit's `TTFG
 - Compatibility: older copies ignore `lines` and show a 3-picture two-line page as one line; nothing is lost and they keep the field. Level 3 copies would move a 4th picture to the unplaced photos, so a project with a 4-picture page is stored at data level 4 (`DATA` is now 4) and they warn first.
 - Checked in Node: old `layout.js` against the new one on 6536 random pages with 1 to 3 pictures (0 differences), the new layouts with framed, filled and mixed pictures, both PDF modes. In headless Chrome: the layout grid, switching layouts, selecting picture 4, data level 4 saved.
 
+## Moving pages
+- Asked for: moving whole pages to another position, with every spread staying the same. Decided by the user: the middle spread and the wraparound cover stay where they are and the other pages shift around them; both Earlier/Later buttons and a menu to pick the page number.
+- `movablePages` (every page but the cover and the halves of two-page pictures) and `movePage(proj, a, b)` in `layout.js`: the pages between shift by one. The page's `kind` is written explicitly, since its default depends on the page number (text on 2, N-1 and N). Hidden pages beyond the page count and stored data on spread/wrap pages stay put.
+- Inspector: a "Move page" row (◀, page menu, ▶) under Photo/Text/Blank. The selection follows the page and scrolls into view. The photo's Earlier/Later buttons were renamed "Photo earlier"/"Photo later" so the two don't get mixed up.
+- No new stored field, no data level change.
+- Checked in Node (spread and wrap pages stay, moving back restores the data) and in headless Chrome (menu, ◀, scroll, saved data).
+
 ## How we work
 - Each feature: change `layout.js` first and check the numbers in Node, then the UI in `app.js`, then make sure both PDF modes still build in Node. Since 6f85a15 the UI is also checked in the browser pane.
-- Bump `sw.js` `VERSION` in every release commit (currently `zine-v12`).
+- Bump `sw.js` `VERSION` in every release commit (currently `zine-v13`).
 - The user reviews, then asks to commit and push to `master`.

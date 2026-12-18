@@ -496,6 +496,16 @@
       kids.push(h('div', { class: 'seg' }, ['photo', 'text', 'blank'].map(function (k) {
         return h('button', { class: kind === k ? 'on' : '', onClick: function () { slotObj(pn).kind = k; S.sel = pn; save(); renderBody(); renderInspector(); } }, cap(k));
       })));
+      var mv = Z.movablePages(p), at = mv.indexOf(pn);
+      if (at >= 0 && mv.length > 1) {
+        var pSel = h('select', { 'aria-label': 'Move page to', onChange: function () { movePage(pn, +pSel.value); } },
+          mv.map(function (n) { return h('option', { value: n }, 'Page ' + n); }));
+        pSel.value = pn;
+        kids.push(h('div', { class: 'row' }, h('span', { class: 'lab' }, 'Move page'),
+          h('button', { class: 'btn small', title: 'Move page earlier', disabled: at === 0, onClick: function () { movePage(pn, mv[at - 1]); } }, '◀'),
+          pSel,
+          h('button', { class: 'btn small', title: 'Move page later', disabled: at === mv.length - 1, onClick: function () { movePage(pn, mv[at + 1]); } }, '▶')));
+      }
     }
     var jb = joinButton(pn);
     if (jb) kids.push(h('div', { class: 'row-btns' }, jb));
@@ -557,8 +567,8 @@
         kids.push(h('p', { class: 'mute small' }, 'Drag the photo in its frame to move it. Pinch or scroll to zoom.'));
         kids.push(h('div', { class: 'row-btns' },
           h('button', { class: 'btn small', onClick: function () { crop.cx = 0.5; crop.cy = 0.5; crop.z = 1; save(); renderBody(); renderInspector(); } }, 'Reset crop'),
-          h('button', { class: 'btn small', onClick: function () { moveSlot(slot, -1); } }, '◀ Earlier'),
-          h('button', { class: 'btn small', onClick: function () { moveSlot(slot, 1); } }, 'Later ▶')));
+          h('button', { class: 'btn small', onClick: function () { moveSlot(slot, -1); } }, '◀ Photo earlier'),
+          h('button', { class: 'btn small', onClick: function () { moveSlot(slot, 1); } }, 'Photo later ▶')));
       }
       if (role === 'cover' || role === 'wrap') {
         kids.push(h('label', { class: 'row' }, h('span', { class: 'lab' }, 'Title'),
@@ -667,6 +677,17 @@
     if (slot === 1 || slot === N) return h('button', { class: 'btn small', onClick: function () { setWide('wrap', true); } }, 'Wrap one picture around back and front');
     if (N >= 8 && (slot === sp.left || slot === sp.right)) return h('button', { class: 'btn small', onClick: function () { setWide('spread', true); } }, 'Join pages ' + sp.left + '–' + sp.right + ' as one spread');
     return null;
+  }
+
+  /* Move a whole page among the movable pages (two-page pictures stay put); the selection follows it. */
+  function movePage(a, b) {
+    var sub = subOf(S.sel);
+    if (!Z.movePage(S.proj, a, b)) return;
+    S.sel = sub ? b + ':' + sub.i : b;
+    save(); renderBody(); renderInspector();
+    var el = document.querySelector('.pg.sel');
+    if (el) el.scrollIntoView({ block: 'nearest' });
+    toast('Moved page ' + a + ' to page ' + b + '.');
   }
 
   function moveSlot(slot, dir) {

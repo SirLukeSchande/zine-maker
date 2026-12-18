@@ -366,6 +366,27 @@
     return out;
   }
 
+  /* Pages that can move: all but the cover and the halves of two-page pictures, which stay put. */
+  function movablePages(proj) {
+    var out = [], n;
+    for (n = 2; n <= proj.s.pages; n++) if (!wideAt(proj, n)) out.push(n);
+    return out;
+  }
+  /* Move page a to position b among the movable pages; the ones between shift by one. Its kind is stored, since the default depends on n. */
+  function movePage(proj, a, b) {
+    var list = movablePages(proj), i = list.indexOf(a), j = list.indexOf(b);
+    if (i < 0 || j < 0 || i === j) return false;
+    var data = list.map(function (n) {
+      var o = {}, src = proj.pages[n] || {}, k;
+      for (k in src) o[k] = src[k];
+      o.kind = getPage(proj, n).kind;
+      return o;
+    });
+    data.splice(j, 0, data.splice(i, 1)[0]);
+    list.forEach(function (n, x) { proj.pages[n] = data[x]; });
+    return true;
+  }
+
   function photoPages(proj) { // reading-order list of slots that take a picture
     var N = proj.s.pages, list = [], n;
     for (n = 1; n <= N; n++) {
@@ -427,7 +448,7 @@
     clamp: clamp, round1: round1, defaultSettings: defaultSettings, normalizeSettings: normalizeSettings,
     defaultProject: defaultProject, newId: newId, pageDefaults: pageDefaults, getPage: getPage, spreadInfo: spreadInfo,
     wrapInfo: wrapInfo, wideAt: wideAt, pageRole: pageRole, layoutPage: layoutPage, layoutSpread: layoutSpread, imposition: imposition, sheetGeo: sheetGeo,
-    jigInfo: jigInfo, sheetLabel: sheetLabel, cropRegion: cropRegion, wrapText: wrapText, photoPages: photoPages,
+    jigInfo: jigInfo, movablePages: movablePages, movePage: movePage, sheetLabel: sheetLabel, cropRegion: cropRegion, wrapText: wrapText, photoPages: photoPages,
     photoRatio: photoRatio, frameRatio: frameRatio, photoRefs: photoRefs, unplacedPhotos: unplacedPhotos, withKeep: withKeep, stripKeep: stripKeep
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ZL = api;
