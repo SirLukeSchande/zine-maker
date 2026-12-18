@@ -79,6 +79,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 .row .seg.grow{flex:1;margin-bottom:0}
 .seg button{flex:1;appearance:none;border:0;background:transparent;padding:9px;cursor:pointer;min-height:40px}
 .seg button.on{background:var(--ink);color:var(--bg)}
+.layouts{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:10px 0}
+.layouts button{appearance:none;border:1px solid var(--line);background:transparent;border-radius:8px;padding:6px;cursor:pointer;min-height:44px;color:var(--mute)}
+.layouts button.on{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.layouts svg{display:block;width:100%;max-width:26px;margin:0 auto;fill:currentColor}
 /* pages */
 .spreads{display:flex;flex-direction:column;align-items:center;gap:6px}
 .spread-wrap{padding-bottom:22px}

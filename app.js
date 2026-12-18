@@ -46,8 +46,11 @@
 
   /* ---------- save ---------- */
   /* Data level of this app. Raise it when a release stores something an older copy would damage when it saves. */
-  var DATA = 3; // 3: more than 32 pages, which level 2 copies cut back to 32
-  function stored(p) { p.app = Math.max(p.app || 1, p.s.pages > 32 ? 3 : 2); return Z.withKeep(p); }
+  var DATA = 4; // 3: more than 32 pages, which level 2 copies cut back to 32. 4: a page with 4 pictures, whose 4th level 3 copies unplace
+  function stored(p) {
+    var four = Object.keys(p.pages).some(function (k) { var pg = p.pages[k]; return pg && +pg.count > 3; });
+    p.app = Math.max(p.app || 1, four ? 4 : p.s.pages > 32 ? 3 : 2); return Z.withKeep(p);
+  }
   var saveT = null;
   function save() {
     clearTimeout(saveT);
@@ -197,7 +200,7 @@
   }
 
   /* ---------- slots ---------- */
-  /* A slot is a page number, 'spread', 'wrap', or 'n:i' for the 2nd/3rd picture (i = 1, 2) on page n. */
+  /* A slot is a page number, 'spread', 'wrap', or 'n:i' for picture i+1 (i = 1 to 3) on page n. */
   function isWide(slot) { return slot === 'spread' || slot === 'wrap'; }
   function subOf(slot) {
     if (typeof slot !== 'string' || slot.indexOf(':') < 0) return null;
@@ -500,17 +503,15 @@
     if (role === 'cover' || role === 'photo' || isWide(role)) {
       var pgd = isWide(role) ? null : Z.getPage(p, pn), sub = subOf(slot);
       if (pgd) {
-        kids.push(h('div', { class: 'row' }, h('span', { class: 'lab' }, 'Pictures'), h('div', { class: 'seg grow' }, [1, 2, 3].map(function (c) {
-          return h('button', { class: pgd.count === c ? 'on' : '', onClick: function () { setCount(pn, c); } }, String(c));
-        }))));
+        kids.push(h('div', { class: 'layouts' }, LAYOUTS.map(function (l) {
+          var on = pgd.count === l[0] && (l[0] === 1 || pgd.dir === l[1]) && pgd.lines.join() === (l[2] || [l[0]]).join();
+          return h('button', { class: on ? 'on' : '', title: l[3], 'aria-label': l[3], onClick: function () { setLayout(pn, l); } }, layoutIcon(l));
+        })));
         if (pgd.count > 1) {
-          kids.push(h('div', { class: 'row' }, h('span', { class: 'lab' }, 'Arrange'), h('div', { class: 'seg grow' }, [['row', 'Side by side'], ['column', 'Stacked']].map(function (d) {
-            return h('button', { class: pgd.dir === d[0] ? 'on' : '', onClick: function () { slotObj(pn).dir = d[0]; save(); renderBody(); renderInspector(); } }, d[1]);
-          }))));
           if (pgd.preset === 'fill page' || pgd.pics.slice(0, pgd.count - 1).some(function (q) { return q.preset === 'fill page'; }))
             kids.push(h('p', { class: 'mute small' }, 'With a filled picture the page is always split into equal parts.'));
           else kids.push(h('div', { class: 'row' }, h('span', { class: 'lab' }, 'Size'), h('div', { class: 'seg grow' },
-            [['match', pgd.dir === 'row' ? 'Same height' : 'Same width'], ['equal', 'Equal space']].map(function (d) {
+            [['match', pgd.lines.length > 1 ? 'Fit together' : pgd.dir === 'row' ? 'Same height' : 'Same width'], ['equal', 'Equal space']].map(function (d) {
               return h('button', { class: pgd.fit === d[0] ? 'on' : '', onClick: function () { slotObj(pn).fit = d[0]; save(); renderBody(); renderInspector(); } }, d[1]);
             }))));
           var gapOut = h('output', {}, Z.round1(pgd.gap) + ' cm');
@@ -607,6 +608,33 @@
       rows.push(h('label', { class: 'row' + (native ? ' dim' : '') }, h('span', { class: 'lab' }, 'Aspect ratio'), rSel));
     }
     return rows;
+  }
+
+  /* Picture layouts for a page: [count, dir, lines, name]. Lines run along dir and sit across it, so [1, 2] with 'row' is one on top, two below. */
+  var LAYOUTS = [[1, 'row', null, 'One picture'],
+    [2, 'row', null, 'Two side by side'], [2, 'column', null, 'Two stacked'],
+    [3, 'row', null, 'Three side by side'], [3, 'column', null, 'Three stacked'],
+    [3, 'row', [1, 2], 'One on top, two below'], [3, 'row', [2, 1], 'Two on top, one below'],
+    [3, 'column', [1, 2], 'One left, two right'], [3, 'column', [2, 1], 'Two left, one right'],
+    [4, 'row', [2, 2], 'Four in two rows']];
+  function layoutIcon(l) {
+    var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), lines = l[2] || [l[0]], G = lines.length, row = l[1] === 'row';
+    svg.setAttribute('viewBox', '0 0 24 30');
+    lines.forEach(function (c, j) {
+      for (var q = 0; q < c; q++) {
+        var nx = row ? c : G, ny = row ? G : c, ix = row ? q : j, iy = row ? j : q, cw = (20 - (nx - 1) * 2) / nx, ch = (26 - (ny - 1) * 2) / ny;
+        var r = document.createElementNS(NS, 'rect');
+        r.setAttribute('x', 2 + ix * (cw + 2)); r.setAttribute('y', 2 + iy * (ch + 2)); r.setAttribute('width', cw); r.setAttribute('height', ch);
+        svg.appendChild(r);
+      }
+    });
+    return svg;
+  }
+  function setLayout(n, l) {
+    var o = slotObj(n);
+    if (l[0] > 1) o.dir = l[1];
+    if (l[2]) o.lines = l[2].slice(); else delete o.lines;
+    setCount(n, l[0]);
   }
 
   /* Number of pictures on a page; pictures beyond the count go to the unplaced photos, their frames stay. */

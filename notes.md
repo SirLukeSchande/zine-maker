@@ -78,7 +78,15 @@ Export crashed for Archivo 400, IBM Plex Mono and Space Grotesk. fontkit's `TTFG
 - No data level raise: older copies ignore the field and show the chosen ratio, and they keep it when they save.
 - Checked in Node: old `layout.js` against the new one on 248 page and spread layouts (0 differences), native ratios in single, side by side, stacked, equal-space and fill-neighbour pages and on the spread, both PDF modes with native frames, crop mark check. The UI was not checked in the browser pane (not available in that session).
 
+## Two-line layouts and 4 pictures
+- Asked for: more ways to put several pictures on a page (one on top and two below, four in two rows), with the simplest possible interface.
+- UI: the Pictures (1/2/3) and Arrange rows became one grid of 10 layout icons (`LAYOUTS` in `app.js`): one; two and three side by side or stacked; one on top/two below, two on top/one below, one left/two right, two left/one right; four in two rows. Size and Gap stay. Size reads "Fit together" for two-line layouts.
+- Data: new page field `lines` (e.g. `[1, 2]`), only stored for two-line layouts. Each line runs along `dir`, the lines sit across it, pictures in reading order. `count` goes up to 4, `pics` holds pictures 2 to 4. `getPage` turns missing or inconsistent `lines` into `[count]`.
+- Layout: "Equal space" (and any filled picture) splits each line into equal parts, the same rule as before applied per line. "Fit together" makes both lines the same length, with the pictures of one line sharing their size across it. Single lines still use the old code path.
+- Compatibility: older copies ignore `lines` and show a 3-picture two-line page as one line; nothing is lost and they keep the field. Level 3 copies would move a 4th picture to the unplaced photos, so a project with a 4-picture page is stored at data level 4 (`DATA` is now 4) and they warn first.
+- Checked in Node: old `layout.js` against the new one on 6536 random pages with 1 to 3 pictures (0 differences), the new layouts with framed, filled and mixed pictures, both PDF modes. In headless Chrome: the layout grid, switching layouts, selecting picture 4, data level 4 saved.
+
 ## How we work
 - Each feature: change `layout.js` first and check the numbers in Node, then the UI in `app.js`, then make sure both PDF modes still build in Node. Since 6f85a15 the UI is also checked in the browser pane.
-- Bump `sw.js` `VERSION` in every release commit (currently `zine-v11`).
+- Bump `sw.js` `VERSION` in every release commit (currently `zine-v12`).
 - The user reviews, then asks to commit and push to `master`.

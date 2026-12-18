@@ -90,11 +90,12 @@
     var text = (n === 2 || n === N - 1 || n === N);
     return { kind: text ? 'text' : 'photo', preset: 'portrait 4:3', photo: null,
       crop: { cx: 0.5, cy: 0.5, z: 1 }, caption: '', text: '',
-      count: 1, dir: 'row',      // up to 3 pictures, side by side ('row') or stacked ('column')
+      count: 1, dir: 'row',      // up to 4 pictures, side by side ('row') or stacked ('column')
+      lines: null,               // pictures per line for two lines, e.g. [1, 2]: each line runs along dir, the lines sit across it
       gap: GAP,                  // cm between them
       fit: 'match',              // 'match': framed pictures share one height (side by side) or width (stacked); 'equal': equal parts
       native: false,             // frame takes the photo's own aspect ratio instead of the preset's (preset is kept to switch back)
-      pics: [] };                // pictures 2 and 3: [{ photo, crop, preset, native }]
+      pics: [] };                // pictures 2 to 4: [{ photo, crop, preset, native }]
   }
 
   function normCrop(c) {
@@ -107,14 +108,17 @@
     var r = {}, k;
     for (k in d) r[k] = o[k] !== undefined ? o[k] : d[k];
     r.crop = normCrop(o.crop);
-    r.count = clamp(Math.round(+r.count) || 1, 1, 3);
+    r.count = clamp(Math.round(+r.count) || 1, 1, 4);
     r.dir = r.dir === 'column' ? 'column' : 'row';
+    var ln = r.lines, sum = 0;
+    if (ln && ln.length === 2) ln.forEach(function (c) { sum += c >= 1 && c % 1 === 0 ? c : 99; });
+    r.lines = sum === r.count ? ln.slice() : [r.count];
     r.fit = r.fit === 'equal' ? 'equal' : 'match';
     r.gap = clamp(isNaN(+r.gap) ? GAP : +r.gap, 0, 3);
     if (PRESETS.indexOf(r.preset) < 0) r.preset = d.preset;
     r.native = !!r.native;
     var pics = o.pics || [];
-    r.pics = [0, 1].map(function (i) {
+    r.pics = [0, 1, 2].map(function (i) {
       var q = pics[i] || {};
       return { photo: q.photo || null, crop: normCrop(q.crop), preset: PRESETS.indexOf(q.preset) < 0 ? r.preset : q.preset, native: !!q.native };
     });
@@ -170,18 +174,22 @@
     if (wideAt(proj, n)) return out;
     var pg = getPage(proj, n), cover = (n === 1);
     if (cover || pg.kind === 'photo') {
-      var k = pg.count, row = pg.dir === 'row', g = pg.gap, i;
+      var k = pg.count, row = pg.dir === 'row', g = pg.gap, i, lines = pg.lines, G = lines.length;
+      var at = []; // [line, place in line, pictures in line] for each picture
+      lines.forEach(function (c, j) { for (var q = 0; q < c; q++) at.push([j, q, c]); });
       var pics = [pg].concat(pg.pics.slice(0, k - 1));
       var isFill = pics.map(function (q) { return q.preset === 'fill page'; });
       var fill = isFill.indexOf(true) >= 0, cells = [];
       var rW = Math.max(1, W - 2 * m), rH = Math.max(1, H - 2 * m - (cover ? 3.75 : 1.75));
       if (fill || pg.fit === 'equal') {
         // equal parts: filled pictures take their part of the trimmed page, framed ones their part of the area inside the margins
-        var cw = row ? (W - (k - 1) * g) / k : W, ch = row ? H : (H - (k - 1) * g) / k;
-        var pw = Math.max(0.5, row ? (rW - (k - 1) * g) / k : rW), ph = Math.max(0.5, row ? rH : (rH - (k - 1) * g) / k);
         for (i = 0; i < k; i++) {
-          var x0 = row ? i * (cw + g) : 0, y0 = row ? 0 : i * (ch + g), x1 = x0 + cw, y1 = y0 + ch;
-          var eL = !row || i === 0, eR = !row || i === k - 1, eT = row || i === 0, eB = row || i === k - 1;
+          var j = at[i][0], q = at[i][1], c = at[i][2];
+          var ix = row ? q : j, iy = row ? j : q, nx = row ? c : G, ny = row ? G : c;
+          var cw = (W - (nx - 1) * g) / nx, ch = (H - (ny - 1) * g) / ny;
+          var pw = Math.max(0.5, (rW - (nx - 1) * g) / nx), ph = Math.max(0.5, (rH - (ny - 1) * g) / ny);
+          var x0 = ix * (cw + g), y0 = iy * (ch + g), x1 = x0 + cw, y1 = y0 + ch;
+          var eL = ix === 0, eR = ix === nx - 1, eT = iy === 0, eB = iy === ny - 1;
           if (isFill[i]) { // run into the bleed on the outer edges, never across the spine
             if (eL && side === 'left') x0 = -bleed;
             if (eR && side === 'right') x1 = W + bleed;
@@ -189,7 +197,7 @@
             if (eB) y1 = H + bleed;
             cells.push({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
           } else {
-            var px0 = m + (row ? i * (pw + g) : 0), py0 = m + (row ? 0 : i * (ph + g)), px1 = px0 + pw, py1 = py0 + ph;
+            var px0 = m + ix * (pw + g), py0 = m + iy * (ph + g), px1 = px0 + pw, py1 = py0 + ph;
             // next to a filled picture, stay out of its part
             if (fill) { px0 = Math.max(px0, x0); py0 = Math.max(py0, y0); px1 = Math.min(px1, x1); py1 = Math.min(py1, y1); }
             x0 = px0; y0 = py0;
@@ -198,6 +206,21 @@
             cells.push({ x: x0 + (bw - w) / 2 + dx, y: y0 + (bh - h) / 2, w: w, h: h });
           }
         }
+      } else if (G > 1) {
+        // two packed lines of one length L along dir; the pictures of line j share their size across it, cc[j]
+        var fs = pics.map(function (q) { var r = frameRatio(proj, q, 0.75); return row ? r : 1 / r; });
+        var aR = row ? rW : rH, cR = row ? rH : rW, S = [0, 0], A = [0, 0], inv = 0, off = 0, cc = [];
+        at.forEach(function (t, i) { S[t[0]] += fs[i]; });
+        lines.forEach(function (c, j) { A[j] = (c - 1) * g; inv += 1 / S[j]; off += A[j] / S[j]; });
+        var L = Math.min(aR, (Math.max(0.5, cR - (G - 1) * g) + off) / inv), T = (G - 1) * g;
+        lines.forEach(function (c, j) { cc[j] = Math.max(0.1, (L - A[j]) / S[j]); T += cc[j]; });
+        var a0 = (aR - L) / 2, pos = (cR - T) / 2, ap = a0;
+        at.forEach(function (t, i) {
+          var j = t[0], len = cc[j] * fs[i];
+          if (t[1] === 0) { ap = a0 + (L - A[j] - cc[j] * S[j]) / 2; if (j) pos += cc[j - 1] + g; }
+          cells.push(row ? { x: m + ap + dx, y: m + pos, w: len, h: cc[j] } : { x: m + pos + dx, y: m + ap, w: cc[j], h: len });
+          ap += len + g;
+        });
       } else {
         // packed group: same height side by side, same width stacked
         var rs = pics.map(function (q) { return frameRatio(proj, q, 0.75); }), sum = 0;
