@@ -25,6 +25,7 @@ See [notes.md](notes.md) for how features were built, [Plan.md](Plan.md) for ope
 - `native` (also on `spread` and `wrap`): the frame uses the photo's own aspect ratio (`photoRatio`/`frameRatio` in `layout.js`) and `preset` is kept as the chosen ratio to switch back to. Ignored for `'fill page'` and when there is no photo. Placing a photo in an empty frame sets it (`putPhoto` in `app.js`).
 - `spread` and `wrap`: two-page pictures, with frames stored in `s.spreadPreset` and `s.wrapPreset`.
 - Presets are `'fill page'` or `'<portrait|landscape> <ratio>'`, built from `ORIENTS` × `RATIOS` in `layout.js`. Ratios are written long:short, except the legacy `'1:2'` (which means 2:1 landscape). To add a ratio, add one entry to `RATIOS`.
+- Undo: every change to the project must go through `save()`, which records the undo step (`record()` in `app.js`). Snapshots leave out `photos`.
 - Moving pages: `movablePages`/`movePage` in `layout.js`. The cover and two-page pictures never move.
 - Slots in the UI: a page number, `'spread'`, `'wrap'`, or `'n:i'` for picture i+1 on page n (i = 1 to 3).
 - Unplaced photos have no stored field: they are the photos in `photos` that no slot references (`photoRefs`/`unplacedPhotos` in `layout.js`). **The app never deletes photos automatically.** Only the Photos tab's Delete removes them, and only unplaced ones. Pictures beyond a page's `count` must not keep a photo: `setCount` and `releaseHidden` (on open) move them to the pool.

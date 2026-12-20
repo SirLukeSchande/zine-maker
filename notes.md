@@ -98,7 +98,14 @@ Export crashed for Archivo 400, IBM Plex Mono and Space Grotesk. fontkit's `TTFG
 - Fix: `packPics` in `layout.js`, called by `setCount` before the count drops, takes out only as many empty frames as the new count needs (last ones first) and closes up the rest in order, so `_ _ c` to 2 gives `_ c`. A picture moves whole: photo, crop, frame and `native`. Photos only go to the unplaced photos when there are more of them than the new count.
 - Checked in Node: 4 to 3, 3 to 2 and 2 to 1 with gaps in every position, and nothing moves when there's no gap.
 
+## Undo
+- Asked for: undo. Undo ↶ and redo ↷ buttons in the editor header, plus Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z and Ctrl+Y. Text fields keep their own undo for typing.
+- `save()` calls `record()`: a step is a JSON snapshot of the project without `photos`, `updated` and `app`. Changes in one burst (700 ms: a crop drag, a slider, typing) are one step. Up to 100 steps per open zine, kept in memory only, cleared when another zine opens.
+- Photos are left out of the snapshots, so undo never deletes or brings back a photo: a photo it takes out of a frame goes to the unplaced photos (e.g. undoing Choose photos). Deleting unplaced photos clears the history, since older steps may still point at them.
+- Each step remembers the selection before and after, so undo and redo select the page that changed and scroll it into view. `fixSel` (taken out of `setS`) keeps the selection valid.
+- Checked in headless Chrome: layout change, page move, caption, keyboard shortcuts, redo, a new change clearing redo, placing two photos and undoing it (they go to unplaced photos and stay stored), selection after undo and redo.
+
 ## How we work
 - Each feature: change `layout.js` first and check the numbers in Node, then the UI in `app.js`, then make sure both PDF modes still build in Node. Since 6f85a15 the UI is also checked in the browser pane.
-- Bump `sw.js` `VERSION` in every release commit (currently `zine-v14`).
+- Bump `sw.js` `VERSION` in every release commit (currently `zine-v15`).
 - The user reviews, then asks to commit and push to `master`.

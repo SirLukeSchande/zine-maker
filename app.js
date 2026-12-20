@@ -53,9 +53,68 @@
   }
   var saveT = null;
   function save() {
+    record();
     clearTimeout(saveT);
     saveT = setTimeout(flushSave, 350);
   }
+
+  /* ---------- undo ---------- */
+  /* Steps are project snapshots without photos: undo never brings back or removes a photo, a photo it takes out of a frame goes to
+     the unplaced photos. Changes in one burst (a drag, typing) are one step: H.last is the state before the burst.
+     A step is { d: snapshot, sel, after }: the selection with d, and the one at the other end of the step. H.sel is the selection last
+     shown outside a burst, so undo and redo go back to where the change was made. */
+  var H = { undo: [], redo: [], last: null, sel: null, busy: false, t: null };
+  function snap(p) {
+    var o = {}, k;
+    for (k in p) if (k !== 'photos' && k !== 'updated' && k !== 'app') o[k] = p[k];
+    return JSON.stringify(o);
+  }
+  function resetHistory() { H.undo = []; H.redo = []; H.busy = false; clearTimeout(H.t); H.last = S.proj ? snap(S.proj) : null; updateUndo(); }
+  function settle() {
+    clearTimeout(H.t);
+    if (H.busy && H.undo.length) H.undo[H.undo.length - 1].after = S.sel;
+    H.busy = false; if (S.proj) H.last = snap(S.proj);
+  }
+  function record() {
+    if (!S.proj || H.last == null) return;
+    if (!H.busy) {
+      if (snap(S.proj) === H.last) return;
+      H.undo.push({ d: H.last, sel: H.sel }); if (H.undo.length > 100) H.undo.shift();
+      H.redo = []; H.busy = true; updateUndo();
+    }
+    clearTimeout(H.t); H.t = setTimeout(settle, 700);
+  }
+  function stepHistory(from, to) {
+    if (!S.proj) return;
+    settle();
+    if (!from.length) return;
+    to.push({ d: H.last, sel: st0(from).after !== undefined ? st0(from).after : S.sel, after: st0(from).sel });
+    var st = from.pop(), p = S.proj, d = JSON.parse(st.d), k;
+    for (k in d) p[k] = d[k];
+    for (k in p) if (!(k in d) && k !== 'photos' && k !== 'updated' && k !== 'app') delete p[k];
+    H.last = snap(p); S.sel = st.sel;
+    fixSel();
+    var nm = document.querySelector('.top .name'); if (nm) nm.value = p.name;
+    clearTimeout(saveT); saveT = setTimeout(flushSave, 350);
+    renderBody(); renderInspector(); updateUndo();
+    var el = S.tab === 'pages' && document.querySelector('.pg.sel');
+    if (el) el.scrollIntoView({ block: 'nearest' });
+  }
+  function st0(list) { return list[list.length - 1]; }
+  function undo() { stepHistory(H.undo, H.redo); }
+  function redo() { stepHistory(H.redo, H.undo); }
+  function updateUndo() {
+    var u = document.getElementById('undo'), r = document.getElementById('redo');
+    if (u) u.disabled = !H.undo.length && !H.busy;
+    if (r) r.disabled = !H.redo.length;
+  }
+  document.addEventListener('keydown', function (e) {
+    if (S.view !== 'editor' || !(e.metaKey || e.ctrlKey) || e.altKey) return;
+    var t = e.target, k = (e.key || '').toLowerCase();
+    if (t && (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && t.type === 'text'))) return; // text fields keep their own undo
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+    else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); redo(); }
+  });
   function flushSave() {
     clearTimeout(saveT);
     if (!S.proj) return Promise.resolve();
@@ -137,7 +196,7 @@
       p.wrap = p.wrap || { photo: null, crop: { cx: 0.5, cy: 0.5, z: 1 } };
       p.wrap.crop = p.wrap.crop || { cx: 0.5, cy: 0.5, z: 1 };
       releaseHidden(p);
-      S.proj = p; S.view = 'editor'; S.tab = 'pages'; S.sel = window.innerWidth >= 900 ? 1 : null; S.result = null; revokeUrls();
+      S.proj = p; S.view = 'editor'; S.tab = 'pages'; S.sel = window.innerWidth >= 900 ? 1 : null; S.result = null; revokeUrls(); resetHistory();
       buildEditor();
       var ids = Object.keys(p.photos);
       return Promise.all(ids.map(function (pid) {
@@ -161,11 +220,14 @@
     app.replaceChildren(
       h('header', { class: 'top' },
         h('button', { class: 'btn small', onClick: function () { leaveEditor(); } }, '‹ Zines'),
-        nameInput, tabs),
+        nameInput,
+        h('button', { id: 'undo', class: 'btn small icon', title: 'Undo', 'aria-label': 'Undo', onClick: undo }, '↶'),
+        h('button', { id: 'redo', class: 'btn small icon', title: 'Redo', 'aria-label': 'Redo', onClick: redo }, '↷'),
+        tabs),
       h('div', { class: 'ed' }, bodyEl, inspEl));
     window.removeEventListener('resize', onResize);
     window.addEventListener('resize', onResize);
-    renderBody(); renderInspector();
+    renderBody(); renderInspector(); updateUndo();
   }
 
   var resizeT = null;
@@ -187,7 +249,7 @@
       delete p.photos[id];
       if (S.urls[id]) { URL.revokeObjectURL(S.urls[id]); delete S.urls[id]; }
       return Store.deletePhoto(p.id, id);
-    })).then(function () { save(); renderBody(); renderInspector(); });
+    })).then(function () { save(); resetHistory(); renderBody(); renderInspector(); });
   }
 
   /* Pictures beyond a page's count used to stay parked in pics; they now go to the unplaced photos. */
@@ -480,6 +542,7 @@
   function renderInspector() {
     if (!inspEl) return;
     var edEl = inspEl.parentNode; if (edEl) edEl.classList.toggle('has-insp', S.tab === 'pages' && S.sel != null);
+    if (!H.busy) H.sel = S.sel;
     if (S.tab !== 'pages') { inspEl.className = 'empty'; inspEl.replaceChildren(); return; }
     var slot = S.sel, p = S.proj, kids = [];
     inspEl.className = '';
@@ -802,13 +865,18 @@
       (p.s.wrapOn ? ' · cover wraps around to page ' + p.s.pages : '');
   }
 
-  function setS(key, val) {
-    S.proj.s[key] = val; S.proj.s = Z.normalizeSettings(S.proj.s);
+  /* Keep the selection on something that exists after the pages, spreads or picture counts changed. */
+  function fixSel() {
     var sub = subOf(S.sel);
-    if (sub && (sub.n > S.proj.s.pages || Z.wideAt(S.proj, sub.n))) S.sel = sub.n;
+    if (sub && (sub.n > S.proj.s.pages || Z.wideAt(S.proj, sub.n) || sub.i >= Z.getPage(S.proj, sub.n).count)) S.sel = sub.n;
     if (typeof S.sel === 'number') { if (S.sel > S.proj.s.pages) S.sel = 1; var wd = Z.wideAt(S.proj, S.sel); if (wd) S.sel = wd; }
     if (S.sel === 'spread' && !Z.spreadInfo(S.proj).on) S.sel = Z.spreadInfo(S.proj).left;
     if (S.sel === 'wrap' && !S.proj.s.wrapOn) S.sel = 1;
+  }
+
+  function setS(key, val) {
+    S.proj.s[key] = val; S.proj.s = Z.normalizeSettings(S.proj.s);
+    fixSel();
     save(); updateReadouts();
   }
 
