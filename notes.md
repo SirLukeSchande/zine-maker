@@ -105,7 +105,13 @@ Export crashed for Archivo 400, IBM Plex Mono and Space Grotesk. fontkit's `TTFG
 - Each step remembers the selection before and after, so undo and redo select the page that changed and scroll it into view. `fixSel` (taken out of `setS`) keeps the selection valid.
 - Checked in headless Chrome: layout change, page move, caption, keyboard shortcuts, redo, a new change clearing redo, placing two photos and undoing it (they go to unplaced photos and stay stored), selection after undo and redo.
 
+## Overview of all pages
+- Asked for: a zoomed-out overview of all pages. A Large / Overview switch sits at the top of the Pages tab and stays there while scrolling.
+- `drawPages` with `S.overview`: spreads in a wrapping grid, about 240px each (2 across on a phone), no crop gestures or placeholders. Tapping a page selects it, so the inspector (layouts, Move page, photos) works in the overview too. Switching views scrolls to the selected page.
+- The choice lasts while the app is open; nothing is stored.
+- Checked in headless Chrome at desktop and phone width: grid, selecting a page, back to Large at the selected page.
+
 ## How we work
 - Each feature: change `layout.js` first and check the numbers in Node, then the UI in `app.js`, then make sure both PDF modes still build in Node. Since 6f85a15 the UI is also checked in the browser pane.
-- Bump `sw.js` `VERSION` in every release commit (currently `zine-v15`).
+- Bump `sw.js` `VERSION` in every release commit (currently `zine-v16`).
 - The user reviews, then asks to commit and push to `master`.

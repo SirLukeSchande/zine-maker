@@ -8,7 +8,7 @@
   var zineInput = document.getElementById('zinefile');
 
   var S = { view: 'home', proj: null, tab: 'pages', sel: 1, urls: {}, projects: [], pickSlot: null,
-    showEmpty: true, dpi: 300, result: null, busy: null };
+    showEmpty: true, dpi: 300, result: null, busy: null, overview: false };
 
   /* ---------- tiny DOM helper ---------- */
   function h(tag, attrs) {
@@ -503,22 +503,26 @@
 
   function drawPages() {
     var p = S.proj, s = p.s, N = s.pages, W = s.w, H = s.h;
-    var avail = Math.max(240, bodyEl.clientWidth - 32);
-    var scale = Z.clamp(avail / (2 * W), 4, 26);
+    var avail = Math.max(240, bodyEl.clientWidth - 32), ov = S.overview;
+    // overview: as many spreads of about 240px across as fit, 16px apart
+    var cols = Math.max(2, Math.floor((avail + 16) / 256));
+    var scale = ov ? Math.max(1.5, (avail - (cols - 1) * 16) / cols / (2 * W)) : Z.clamp(avail / (2 * W), 4, 26);
+    var po = function (sel) { return { interactive: !ov, selected: sel }; };
+    var tap = function (el, slot) { if (ov) el.addEventListener('click', function () { select(slot); }); return el; };
     var sp = Z.spreadInfo(p), wr = Z.wrapInfo(p);
     var rows = [], n;
     // a wrapped cover is shown as one wide row up front: back cover left, front cover right
     if (wr.on) rows.push([N, 1]); else rows.push([null, 1]);
     for (n = 2; n < N; n += 2) rows.push([n, n + 1]);
     if (!wr.on) rows.push([N, null]);
-    var wrap = h('div', { class: 'spreads' });
+    var wrap = h('div', { class: 'spreads' + (ov ? ' ov' : '') });
     rows.forEach(function (r) {
       var row = h('div', { class: 'spread', style: 'width:' + (2 * W * scale) + 'px' });
       var wide = r[0] != null && Z.wideAt(p, r[0]);
       if (wide) {
         var lay = Z.layoutSpread(p, { bleed: 0 }, wide);
         lay.n = wide;
-        var el = pageEl(lay, scale, { interactive: true, selected: S.sel === wide });
+        var el = tap(pageEl(lay, scale, po(S.sel === wide)), wide);
         el.classList.add('wide');
         el.append(h('div', { class: 'fold' }));
         row.append(el);
@@ -528,14 +532,25 @@
         r.forEach(function (pn, i) {
           if (pn == null) { row.append(h('div', { class: 'pg ghost', style: 'width:' + (W * scale) + 'px;height:' + (H * scale) + 'px' })); return; }
           var lay2 = Z.layoutPage(p, pn, { bleed: 0 });
-          var pe = pageEl(lay2, scale, { interactive: true, selected: slotPage(S.sel) === pn });
+          var pe = tap(pageEl(lay2, scale, po(slotPage(S.sel) === pn)), pn);
           row.append(pe);
         });
         r.forEach(function (pn, i) { if (pn != null) row.append(h('div', { class: 'pn', style: (i === 0 ? 'left:0' : 'right:0') }, pn)); });
       }
       wrap.append(h('div', { class: 'spread-wrap' }, row));
     });
-    bodyEl.replaceChildren(wrap);
+    var bar = h('div', { class: 'viewbar' }, h('div', { class: 'seg' }, [[false, 'Large'], [true, 'Overview']].map(function (v) {
+      return h('button', { class: !!ov === v[0] ? 'on' : '', onClick: function () { setOverview(v[0]); } }, v[1]);
+    })));
+    bodyEl.replaceChildren(bar, wrap);
+  }
+
+  /* Switch between large pages and the overview of all pages, keeping the selected page in view. */
+  function setOverview(on) {
+    if (!!S.overview === on) return;
+    S.overview = on; renderBody();
+    var el = document.querySelector('.pg.sel');
+    if (el) el.scrollIntoView({ block: 'center' }); else bodyEl.scrollTop = 0;
   }
 
   /* ---------- inspector ---------- */
