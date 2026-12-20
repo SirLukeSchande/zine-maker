@@ -111,7 +111,14 @@ Export crashed for Archivo 400, IBM Plex Mono and Space Grotesk. fontkit's `TTFG
 - The choice lasts while the app is open; nothing is stored.
 - Checked in headless Chrome at desktop and phone width: grid, selecting a page, back to Large at the selected page.
 
+## Drag to reorder in the overview
+- Asked for: dragging pages to reorder them in the overview. Pointer events, so it works with touch on the iPad (HTML drag and drop doesn't).
+- A mouse drags once it moves 8px; a finger has to hold still for 350 ms first, so a swipe still scrolls. During a finger drag a non-passive `touchmove` handler stops the page from scrolling. Near the top or bottom edge the overview scrolls along.
+- A copy of the page follows the pointer, the page under it is outlined, and dropping calls `movePage`, so the rules (cover and two-page pictures stay put), the selection, undo and the toast are the same as the Move page row. The click after a drop is ignored.
+- A hint next to the switch: "Hold and drag a page to move it."
+- Checked in headless Chrome with real mouse and touch input: mouse drag, hold-and-drag with touch, a quick swipe doesn't move, dropping on the spread or dragging the cover does nothing, undo. Not tried on a real iPad.
+
 ## How we work
 - Each feature: change `layout.js` first and check the numbers in Node, then the UI in `app.js`, then make sure both PDF modes still build in Node. Since 6f85a15 the UI is also checked in the browser pane.
-- Bump `sw.js` `VERSION` in every release commit (currently `zine-v16`).
+- Bump `sw.js` `VERSION` in every release commit (currently `zine-v17`).
 - The user reviews, then asks to commit and push to `master`.

@@ -508,7 +508,14 @@
     var cols = Math.max(2, Math.floor((avail + 16) / 256));
     var scale = ov ? Math.max(1.5, (avail - (cols - 1) * 16) / cols / (2 * W)) : Z.clamp(avail / (2 * W), 4, 26);
     var po = function (sel) { return { interactive: !ov, selected: sel }; };
-    var tap = function (el, slot) { if (ov) el.addEventListener('click', function () { select(slot); }); return el; };
+    var mv = ov ? Z.movablePages(p) : [];
+    var tap = function (el, slot) {
+      if (!ov) return el;
+      el.setAttribute('data-n', slot);
+      el.addEventListener('click', function () { if (Date.now() - dragEnd > 400) select(slot); });
+      if (mv.indexOf(slot) >= 0) pageDrag(el, slot);
+      return el;
+    };
     var sp = Z.spreadInfo(p), wr = Z.wrapInfo(p);
     var rows = [], n;
     // a wrapped cover is shown as one wide row up front: back cover left, front cover right
@@ -541,9 +548,67 @@
     });
     var bar = h('div', { class: 'viewbar' }, h('div', { class: 'seg' }, [[false, 'Large'], [true, 'Overview']].map(function (v) {
       return h('button', { class: !!ov === v[0] ? 'on' : '', onClick: function () { setOverview(v[0]); } }, v[1]);
-    })));
+    })), ov ? h('span', { class: 'mute small' }, 'Hold and drag a page to move it.') : null);
     bodyEl.replaceChildren(bar, wrap);
   }
+
+  /* Drag a page in the overview onto another position: a mouse drags at once, a finger after holding still for a moment,
+     so a quick swipe still scrolls. D: { n, el, id, x, y, cx, cy, on, touch, t, ghost, target } while a pointer is down on a page. */
+  var D = null, dragEnd = 0;
+  function pageDrag(el, n) {
+    el.addEventListener('pointerdown', function (ev) {
+      if (D || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
+      D = { n: n, el: el, id: ev.pointerId, x: ev.clientX, y: ev.clientY, cx: ev.clientX, cy: ev.clientY, on: false, touch: ev.pointerType !== 'mouse' };
+      if (D.touch) D.t = setTimeout(startDrag, 350);
+    });
+  }
+  function startDrag() {
+    if (!D || D.on) return;
+    var r = D.el.getBoundingClientRect(), g = D.el.cloneNode(true);
+    g.className = 'pg drag-ghost';
+    g.style.width = r.width + 'px'; g.style.height = r.height + 'px';
+    D.ox = D.x - r.left; D.oy = D.y - r.top; D.ghost = g; D.on = true;
+    document.body.append(g); D.el.classList.add('dragging'); document.body.classList.add('drag-on');
+    dragAt(D.cx, D.cy); autoScroll();
+  }
+  function dragAt(x, y) {
+    D.cx = x; D.cy = y;
+    D.ghost.style.left = (x - D.ox) + 'px'; D.ghost.style.top = (y - D.oy) + 'px';
+    var t = document.elementFromPoint(x, y), pg = t && t.closest ? t.closest('.spreads.ov .pg[data-n]') : null;
+    var n = pg ? +pg.getAttribute('data-n') : null;
+    if (n === D.n || Z.movablePages(S.proj).indexOf(n) < 0) { n = null; pg = null; }
+    if (D.tEl && D.tEl !== pg) D.tEl.classList.remove('drop');
+    if (pg) pg.classList.add('drop');
+    D.target = n; D.tEl = pg;
+  }
+  function autoScroll() {
+    if (!D || !D.on) return;
+    var r = bodyEl.getBoundingClientRect(), e = 60, v = 0;
+    if (D.cy < r.top + e) v = -Math.ceil((r.top + e - D.cy) / 4);
+    else if (D.cy > r.bottom - e) v = Math.ceil((D.cy - r.bottom + e) / 4);
+    if (v) { bodyEl.scrollTop += v; dragAt(D.cx, D.cy); }
+    requestAnimationFrame(autoScroll);
+  }
+  function endDrag(drop) {
+    var d = D; D = null;
+    if (!d) return;
+    clearTimeout(d.t);
+    if (!d.on) return;
+    dragEnd = Date.now();
+    d.ghost.remove(); d.el.classList.remove('dragging'); document.body.classList.remove('drag-on');
+    if (d.tEl) d.tEl.classList.remove('drop');
+    if (drop && d.target != null) movePage(d.n, d.target);
+  }
+  document.addEventListener('pointermove', function (ev) {
+    if (!D || ev.pointerId !== D.id) return;
+    if (D.on) { ev.preventDefault(); dragAt(ev.clientX, ev.clientY); return; }
+    D.cx = ev.clientX; D.cy = ev.clientY;
+    if (Math.abs(D.cx - D.x) + Math.abs(D.cy - D.y) > 8) { if (D.touch) endDrag(false); else startDrag(); }
+  });
+  document.addEventListener('pointerup', function (ev) { if (D && ev.pointerId === D.id) endDrag(true); });
+  document.addEventListener('pointercancel', function (ev) { if (D && ev.pointerId === D.id) endDrag(false); });
+  // once a finger drag has started, keep the page from scrolling under it
+  document.addEventListener('touchmove', function (ev) { if (D && D.on) ev.preventDefault(); }, { passive: false });
 
   /* Switch between large pages and the overview of all pages, keeping the selected page in view. */
   function setOverview(on) {
