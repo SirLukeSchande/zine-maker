@@ -46,10 +46,11 @@
 
   /* ---------- save ---------- */
   /* Data level of this app. Raise it when a release stores something an older copy would damage when it saves. */
-  var DATA = 4; // 3: more than 32 pages, which level 2 copies cut back to 32. 4: a page with 4 pictures, whose 4th level 3 copies unplace
+  var DATA = 5; // 3: more than 32 pages, which level 2 copies cut back to 32. 4: a page with 4 pictures, whose 4th level 3 copies unplace.
+  // 5: a zine gap other than 0.4 cm, which level 4 copies drop
   function stored(p) {
     var four = Object.keys(p.pages).some(function (k) { var pg = p.pages[k]; return pg && +pg.count > 3; });
-    p.app = Math.max(p.app || 1, four ? 4 : p.s.pages > 32 ? 3 : 2); return Z.withKeep(p);
+    p.app = Math.max(p.app || 1, p.s.gap !== Z.GAP ? 5 : four ? 4 : p.s.pages > 32 ? 3 : 2); return Z.withKeep(p);
   }
   var saveT = null;
   function save() {
@@ -667,11 +668,15 @@
             [['match', pgd.lines.length > 1 ? 'Fit together' : pgd.dir === 'row' ? 'Same height' : 'Same width'], ['equal', 'Equal space']].map(function (d) {
               return h('button', { class: pgd.fit === d[0] ? 'on' : '', onClick: function () { slotObj(pn).fit = d[0]; save(); renderBody(); renderInspector(); } }, d[1]);
             }))));
-          var gapOut = h('output', {}, Z.round1(pgd.gap) + ' cm');
+          var gapOut = h('output', {}, Z.round1(pgd.gap) + ' cm'), ownGap = Z.ownGap(p.pages[pn]);
           kids.push(h('label', { class: 'row' }, h('span', { class: 'lab' }, 'Gap'),
             h('input', { type: 'range', min: 0, max: 3, step: 0.1, value: pgd.gap, onInput: function (e) {
               slotObj(pn).gap = +e.target.value; gapOut.textContent = Z.round1(+e.target.value) + ' cm'; save(); drawPages();
-            } }), gapOut));
+            }, onChange: function () { if (!ownGap) renderInspector(); } }), gapOut));
+          kids.push(ownGap ? h('div', { class: 'row-btns' }, h('button', { class: 'btn small', onClick: function () {
+            delete slotObj(pn).gap; save(); drawPages(); renderInspector();
+          } }, 'Use the zine’s gap (' + Z.round1(p.s.gap) + ' cm)'))
+            : h('p', { class: 'mute small' }, 'Same as the zine’s gap in Settings. Move the slider to change it for this page only.'));
         }
       }
 
@@ -1006,6 +1011,8 @@
         sliderRow('Height', 'h', 8, 30, 0.5, function (v) { return Z.round1(v) + ' cm'; }),
         sliderRow('Pages', 'pages', 4, 64, 4, function (v) { return v; }),
         sliderRow('Margin', 'margin', 0.5, 3, 0.1, function (v) { return Z.round1(v) + ' cm'; }),
+        sliderRow('Picture gap', 'gap', 0, 3, 0.1, function (v) { return Z.round1(v) + ' cm'; }),
+        h('p', { class: 'mute small' }, 'Space between pictures that share a page. A page can set its own gap; this one applies to all others.'),
         sliderRow('Bleed', 'bleed', 0, 0.5, 0.05, function (v) { return Math.round(v * 100) / 10 + ' mm'; })),
       h('section', {}, h('h3', {}, 'Binding and paper'),
         sliderRow('Paper thickness', 'thickness', 0, 0.5, 0.01, function (v) { return v.toFixed(2) + ' mm'; }),

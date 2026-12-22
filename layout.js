@@ -40,7 +40,7 @@
 
   function defaultSettings() {
     return {
-      w: 15, h: 20, pages: 16, margin: 1, bleed: 0.3, thickness: 0,
+      w: 15, h: 20, pages: 16, margin: 1, bleed: 0.3, thickness: 0, gap: GAP,
       paper: 'auto', holes: 'auto',
       fontBody: 'inter', fontTitle: 'inter', titleBold: true,
       bodySize: 8, titleSize: 22,
@@ -49,6 +49,8 @@
     };
   }
 
+  function ownGap(o) { return !!o && o.gap != null && !isNaN(+o.gap); }  // o (settings or page overrides) has a gap of its own
+
   function normalizeSettings(s) {
     var d = defaultSettings(), o = {}, k;
     for (k in d) o[k] = (s && s[k] !== undefined) ? s[k] : d[k];
@@ -56,6 +58,7 @@
     o.h = clamp(Math.round(+o.h * 2) / 2, 8, 30);
     o.pages = clamp(Math.round(+o.pages / 4) * 4, 4, 64);
     o.margin = clamp(+o.margin, 0.5, 3);
+    o.gap = ownGap(o) ? clamp(+o.gap, 0, 3) : GAP;
     o.bleed = clamp(+o.bleed, 0, 0.5);
     o.thickness = clamp(+o.thickness, 0, 0.5);
     o.bodySize = clamp(+o.bodySize, 6, 14);
@@ -92,7 +95,7 @@
       crop: { cx: 0.5, cy: 0.5, z: 1 }, caption: '', text: '',
       count: 1, dir: 'row',      // up to 4 pictures, side by side ('row') or stacked ('column')
       lines: null,               // pictures per line for two lines, e.g. [1, 2]: each line runs along dir, the lines sit across it
-      gap: GAP,                  // cm between them
+      gap: null,                 // cm between them; null: the zine's gap s.gap
       fit: 'match',              // 'match': framed pictures share one height (side by side) or width (stacked); 'equal': equal parts
       native: false,             // frame takes the photo's own aspect ratio instead of the preset's (preset is kept to switch back)
       pics: [] };                // pictures 2 to 4: [{ photo, crop, preset, native }]
@@ -114,7 +117,7 @@
     if (ln && ln.length === 2) ln.forEach(function (c) { sum += c >= 1 && c % 1 === 0 ? c : 99; });
     r.lines = sum === r.count ? ln.slice() : [r.count];
     r.fit = r.fit === 'equal' ? 'equal' : 'match';
-    r.gap = clamp(isNaN(+r.gap) ? GAP : +r.gap, 0, 3);
+    r.gap = clamp(ownGap(o) ? +o.gap : ownGap(proj.s) ? +proj.s.gap : GAP, 0, 3);
     if (PRESETS.indexOf(r.preset) < 0) r.preset = d.preset;
     r.native = !!r.native;
     var pics = o.pics || [];
@@ -464,7 +467,7 @@
   var api = {
     PT_PER_CM: PT_PER_CM, GAP: GAP, ORIENTS: ORIENTS, RATIOS: RATIOS, PRESETS: PRESETS, SPREAD_PRESETS: SPREAD_PRESETS, RATIO: RATIO, FONTS: FONTS, DIN: DIN, SLUG: SLUG,
     clamp: clamp, round1: round1, defaultSettings: defaultSettings, normalizeSettings: normalizeSettings,
-    defaultProject: defaultProject, newId: newId, pageDefaults: pageDefaults, getPage: getPage, spreadInfo: spreadInfo,
+    defaultProject: defaultProject, newId: newId, pageDefaults: pageDefaults, getPage: getPage, ownGap: ownGap, spreadInfo: spreadInfo,
     wrapInfo: wrapInfo, wideAt: wideAt, pageRole: pageRole, layoutPage: layoutPage, layoutSpread: layoutSpread, imposition: imposition, sheetGeo: sheetGeo,
     jigInfo: jigInfo, movablePages: movablePages, movePage: movePage, packPics: packPics, sheetLabel: sheetLabel, cropRegion: cropRegion, wrapText: wrapText, photoPages: photoPages,
     photoRatio: photoRatio, frameRatio: frameRatio, photoRefs: photoRefs, unplacedPhotos: unplacedPhotos, withKeep: withKeep, stripKeep: stripKeep

@@ -118,7 +118,14 @@ Export crashed for Archivo 400, IBM Plex Mono and Space Grotesk. fontkit's `TTFG
 - A hint next to the switch: "Hold and drag a page to move it."
 - Checked in headless Chrome with real mouse and touch input: mouse drag, hold-and-drag with touch, a quick swipe doesn't move, dropping on the spread or dragging the cover does nothing, undo. Not tried on a real iPad.
 
+## Zine-wide gap
+- Asked for: one gap setting for the whole zine, with each page able to set its own.
+- New setting `s.gap` (0 to 3 cm, default 0.4): Picture gap under Page size in Settings. A page's `gap` is now an override: `pageDefaults` has `gap: null`, and `getPage` uses the page's own value if it has one (`ownGap`), else `s.gap`.
+- Inspector: the Gap slider shows the page's current gap. Moving it gives the page its own gap; then a "Use the zine's gap" button deletes the override. Without one, a note says it follows Settings.
+- Compatibility: old pages without `gap` used 0.4, the default `s.gap`, so they lay out as before; pages whose slider was moved keep their value as an override. Older copies drop `s.gap` when they save (`normalizeSettings`), so a zine with a gap other than 0.4 is stored at data level 5 (`DATA` is now 5) and level 4 copies warn first.
+- Checked in Node: old `layout.js` against the new one on about 8800 random pages with 1 to 4 pictures and stored gaps (0 differences), global and page gaps, `normalizeSettings` clamping, both PDF modes.
+
 ## How we work
 - Each feature: change `layout.js` first and check the numbers in Node, then the UI in `app.js`, then make sure both PDF modes still build in Node. Since 6f85a15 the UI is also checked in the browser pane.
-- Bump `sw.js` `VERSION` in every release commit (currently `zine-v17`).
+- Bump `sw.js` `VERSION` in every release commit (currently `zine-v18`).
 - The user reviews, then asks to commit and push to `master`.
