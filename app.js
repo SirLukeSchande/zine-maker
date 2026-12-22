@@ -962,7 +962,7 @@
   function setS(key, val) {
     S.proj.s[key] = val; S.proj.s = Z.normalizeSettings(S.proj.s);
     fixSel();
-    save(); updateReadouts();
+    save(); updateReadouts(); updateSamples();
   }
 
   function sliderRow(label, key, min, max, step, fmt, scaleOut) {
@@ -982,6 +982,19 @@
     return h('label', { class: 'row' }, h('span', { class: 'lab' }, label), sel);
   }
 
+  /* Font select with a sample beside it, in the weight the zine uses. */
+  var samples = {};
+  function fontRow(label, key) {
+    var row = selectRow(label, key, Z.FONTS.map(function (f) { return [f.id, f.name]; }));
+    samples[key] = h('span', { class: 'sample', 'aria-hidden': 'true' }, 'Aa', h('span', {}, ' Gg 123'));
+    row.append(samples[key]);
+    return row;
+  }
+  function updateSamples() {
+    var s = S.proj.s, k;
+    for (k in samples) samples[k].style.cssText = 'font-family:' + fontCss(s[k], k === 'fontTitle' && s.titleBold);
+  }
+
   function checkRow(label, key) {
     var cb = h('input', { type: 'checkbox', onChange: function () {
       if (key === 'spreadOn' || key === 'wrapOn') setWide(key.slice(0, -2), cb.checked); else setS(key, cb.checked);
@@ -999,7 +1012,6 @@
       h('option', { value: '' }, 'Quick sizes…'),
       [['15x20', '15 × 20 cm (3:4)'], ['12x24', '12 × 24 cm'], ['10.5x14.8', 'A6 10.5 × 14.8 cm'], ['14.8x21', 'A5 14.8 × 21 cm'], ['20x20', '20 × 20 cm square'], ['21x29.7', 'A4 21 × 29.7 cm'], ['10x15', '10 × 15 cm']]
         .map(function (o) { return h('option', { value: o[0] }, o[1]); }));
-    var fontOpts = Z.FONTS.map(function (f) { return [f.id, f.name]; });
     var holes = [['auto', 'Automatic from page height'], ['3', '3'], ['5', '5'], ['7', '7'], ['9', '9'], ['11', '11']];
     var paperOpts = [['auto', 'Smallest DIN A that fits']].concat(Z.DIN.map(function (d) { return [d[0], d[0]]; }));
     readoutEl = h('div', { class: 'readout' });
@@ -1026,13 +1038,13 @@
         checkRow('One picture wrapping around the back and front cover', 'wrapOn'),
         frameRows('Wrap frame', p.s.wrapPreset, Z.SPREAD_PRESETS, function (v) { setS('wrapPreset', v); drawSettings(); })),
       h('section', {}, h('h3', {}, 'Type'),
-        selectRow('Body font', 'fontBody', fontOpts),
-        selectRow('Title font', 'fontTitle', fontOpts),
+        fontRow('Body font', 'fontBody'),
+        fontRow('Title font', 'fontTitle'),
         checkRow('Bold title', 'titleBold'),
         sliderRow('Body size', 'bodySize', 6, 14, 0.5, function (v) { return v + ' pt'; }),
         sliderRow('Title size', 'titleSize', 12, 48, 1, function (v) { return v + ' pt'; })));
     bodyEl.replaceChildren(wrap);
-    updateReadouts();
+    updateReadouts(); updateSamples();
   }
 
   /* ---------- body: export ---------- */

@@ -75,6 +75,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .row.col{flex-direction:column;align-items:stretch}
 .row.col .lab{flex:none}
 .row output{flex:0 0 64px;text-align:right;font-variant-numeric:tabular-nums;font-size:13px;color:var(--mute)}
+.row .sample{flex:0 0 122px;font-size:22px;line-height:40px;height:40px;white-space:pre;overflow:hidden}
+@media (max-width:520px){.row .sample{flex-basis:34px}.row .sample span{display:none}}
 .row.check{gap:10px;cursor:pointer}
 .row.check input{width:20px;height:20px;accent-color:var(--acc);flex:none}
 .seg{display:flex;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin-bottom:10px}

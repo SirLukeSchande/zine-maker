@@ -125,7 +125,12 @@ Export crashed for Archivo 400, IBM Plex Mono and Space Grotesk. fontkit's `TTFG
 - Compatibility: old pages without `gap` used 0.4, the default `s.gap`, so they lay out as before; pages whose slider was moved keep their value as an override. Older copies drop `s.gap` when they save (`normalizeSettings`), so a zine with a gap other than 0.4 is stored at data level 5 (`DATA` is now 5) and level 4 copies warn first.
 - Checked in Node: old `layout.js` against the new one on about 8800 random pages with 1 to 4 pictures and stored gaps (0 differences), global and page gaps, `normalizeSettings` clamping, both PDF modes.
 
+## Font preview
+- Asked for: a font preview next to the font selection. Body font and Title font in Settings each show "Aa Gg 123" in the chosen font to the right of the menu; the title sample follows Bold title. On phones only "Aa" shows, so the font name in the menu stays readable.
+- `fontRow` wraps `selectRow`; `updateSamples` runs from `setS` and `drawSettings` (so undo too). It uses the same `zf-` web fonts as the pages. Nothing new is stored.
+- Checked in headless Chrome: all 10 fonts in both rows, Bold title, undo, desktop and phone widths.
+
 ## How we work
 - Each feature: change `layout.js` first and check the numbers in Node, then the UI in `app.js`, then make sure both PDF modes still build in Node. Since 6f85a15 the UI is also checked in the browser pane.
-- Bump `sw.js` `VERSION` in every release commit (currently `zine-v18`).
+- Bump `sw.js` `VERSION` in every release commit (currently `zine-v19`).
 - The user reviews, then asks to commit and push to `master`.
