@@ -130,7 +130,12 @@ Export crashed for Archivo 400, IBM Plex Mono and Space Grotesk. fontkit's `TTFG
 - `fontRow` wraps `selectRow`; `updateSamples` runs from `setS` and `drawSettings` (so undo too). It uses the same `zf-` web fonts as the pages. Nothing new is stored.
 - Checked in headless Chrome: all 10 fonts in both rows, Bold title, undo, desktop and phone widths.
 
+## Proportions preview
+- Asked for: a small preview next to the general settings. Page size in Settings shows two facing sample pages beside the sliders (above them on phones): four pictures on the left, one on the right, a dashed line for the margin and a red edge for the bleed.
+- `updateMini` builds a throwaway project from the current settings and draws it with `layoutPage` and `pageEl`, so it follows the real layout. It is scaled to fit a fixed box: it shows proportions, not absolute size, and the sliders don't jump. Runs from `setS` and `drawSettings`. Nothing new is stored.
+- Checked in headless Chrome: extreme sizes, margins, gaps and bleed stay inside the box, undo, desktop and phone widths.
+
 ## How we work
 - Each feature: change `layout.js` first and check the numbers in Node, then the UI in `app.js`, then make sure both PDF modes still build in Node. Since 6f85a15 the UI is also checked in the browser pane.
-- Bump `sw.js` `VERSION` in every release commit (currently `zine-v19`).
+- Bump `sw.js` `VERSION` in every release commit (currently `zine-v20`).
 - The user reviews, then asks to commit and push to `master`.

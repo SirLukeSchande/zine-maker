@@ -962,7 +962,7 @@
   function setS(key, val) {
     S.proj.s[key] = val; S.proj.s = Z.normalizeSettings(S.proj.s);
     fixSel();
-    save(); updateReadouts(); updateSamples();
+    save(); updateReadouts(); updateSamples(); updateMini();
   }
 
   function sliderRow(label, key, min, max, step, fmt, scaleOut) {
@@ -995,6 +995,24 @@
     for (k in samples) samples[k].style.cssText = 'font-family:' + fontCss(s[k], k === 'fontTitle' && s.titleBold);
   }
 
+  /* Two facing sample pages with the zine's proportions, scaled to fit the box: four pictures (shows the gap) and one.
+     Laid out by layoutPage from a throwaway project, so they follow the same rules as the real pages. */
+  var miniEl = null, MINI = { w: 180, h: 150 };
+  function updateMini() {
+    if (!miniEl) return;
+    var s = Z.normalizeSettings(S.proj.s), b = s.bleed;
+    s.pages = 16; s.spreadOn = s.wrapOn = false;
+    var p = { s: s, photos: {}, pages: { 4: { count: 4, lines: [2, 2] } } };
+    var scale = Math.min(MINI.w / (2 * s.w + 2 * b), MINI.h / (s.h + 2 * b));
+    var sp = h('div', { class: 'spread', style: 'box-shadow:0 0 0 ' + (b * scale) + 'px var(--acc)' });
+    [4, 5].forEach(function (n) {
+      var el = pageEl(Z.layoutPage(p, n), scale, {});
+      el.append(h('div', { class: 'mg', style: 'inset:' + (s.margin * scale) + 'px' }));
+      sp.append(el);
+    });
+    miniEl.replaceChildren(sp);
+  }
+
   function checkRow(label, key) {
     var cb = h('input', { type: 'checkbox', onChange: function () {
       if (key === 'spreadOn' || key === 'wrapOn') setWide(key.slice(0, -2), cb.checked); else setS(key, cb.checked);
@@ -1015,17 +1033,19 @@
     var holes = [['auto', 'Automatic from page height'], ['3', '3'], ['5', '5'], ['7', '7'], ['9', '9'], ['11', '11']];
     var paperOpts = [['auto', 'Smallest DIN A that fits']].concat(Z.DIN.map(function (d) { return [d[0], d[0]]; }));
     readoutEl = h('div', { class: 'readout' });
+    miniEl = h('div', { class: 'mini', role: 'img', 'aria-label': 'Preview of two facing pages', style: 'width:' + MINI.w + 'px;height:' + MINI.h + 'px' });
     var wrap = h('div', { class: 'settings' },
       readoutEl,
       h('section', {}, h('h3', {}, 'Page size'),
         presetSel,
+        h('div', { class: 'with-mini' }, miniEl, h('div', {},
         sliderRow('Width', 'w', 8, 30, 0.5, function (v) { return Z.round1(v) + ' cm'; }),
         sliderRow('Height', 'h', 8, 30, 0.5, function (v) { return Z.round1(v) + ' cm'; }),
         sliderRow('Pages', 'pages', 4, 64, 4, function (v) { return v; }),
         sliderRow('Margin', 'margin', 0.5, 3, 0.1, function (v) { return Z.round1(v) + ' cm'; }),
         sliderRow('Picture gap', 'gap', 0, 3, 0.1, function (v) { return Z.round1(v) + ' cm'; }),
         h('p', { class: 'mute small' }, 'Space between pictures that share a page. A page can set its own gap; this one applies to all others.'),
-        sliderRow('Bleed', 'bleed', 0, 0.5, 0.05, function (v) { return Math.round(v * 100) / 10 + ' mm'; })),
+        sliderRow('Bleed', 'bleed', 0, 0.5, 0.05, function (v) { return Math.round(v * 100) / 10 + ' mm'; })))),
       h('section', {}, h('h3', {}, 'Binding and paper'),
         sliderRow('Paper thickness', 'thickness', 0, 0.5, 0.01, function (v) { return v.toFixed(2) + ' mm'; }),
         h('p', { class: 'mute small' }, 'Creep: inner sheets stick out further when folded, so their content shifts toward the spine by this much per sheet. 0.10 mm is about 80 g uncoated, 0.18 mm about 150 g. Leave at 0 if unsure.'),
@@ -1044,7 +1064,7 @@
         sliderRow('Body size', 'bodySize', 6, 14, 0.5, function (v) { return v + ' pt'; }),
         sliderRow('Title size', 'titleSize', 12, 48, 1, function (v) { return v + ' pt'; })));
     bodyEl.replaceChildren(wrap);
-    updateReadouts(); updateSamples();
+    updateReadouts(); updateSamples(); updateMini();
   }
 
   /* ---------- body: export ---------- */
